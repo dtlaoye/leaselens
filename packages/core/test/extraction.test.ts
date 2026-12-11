@@ -112,6 +112,74 @@ describe("listing extraction", () => {
     expect(l.beds).toBe(1); // "1-2 beds" -> smallest option
   });
 
+  it("Redfin building page (live structure): uses the JSON-LD block for this page, not nearby listings", () => {
+    const url = "https://www.redfin.com/IL/Chicago/Sample-Lofts/apartment/111111";
+    const l = extractListing(snap("redfin-building-live-structure.html", url));
+    expect(l.addressText).toBe("340 E Sample St, Chicago, IL 60611");
+    expect(l.advertisedBuildingName).toBe("Sample Lofts");
+    expect(l.geo).toEqual({ lat: 41.8897, lng: -87.6188 });
+    expect(l.price).toBe(3229);
+    expect(l.priceText).toBe("$3,229+ /mo");
+    expect(l.kind).toBe("rent");
+    expect(l.beds).toBe(0); // Studio-2 bd
+    expect(l.baths).toBe(1); // 1-2 ba
+    expect(l.sqft).toBe(687);
+    expect(l.pets).toMatchObject({ cats: true, dogs: true });
+    expect(l.fees).toContainEqual({ label: "Pet rent", amount: 25 });
+    expect(l.amenities).toEqual(expect.arrayContaining(["In-unit laundry", "Doorman / front desk", "Fitness center", "Package room / lockers", "Pool"]));
+    expect(l.amenities).not.toContain("Laundry in building"); // from the nearby listing
+    expect(l.parking).toBeNull(); // "garage parking nearby" is in the lifestyle module
+    expect(l.propertyType).not.toBe("condo");
+  });
+
+  it("Redfin unit page (live structure)", () => {
+    const url = "https://www.redfin.com/IL/Chicago/1201-N-Sample-Dr-60610/unit-2412/home/222222";
+    const l = extractListing(snap("redfin-unit-live-structure.html", url));
+    const a = normalizeAddress(l.addressText!, { unitHint: l.unitHint });
+    expect(a.streetLine).toBe("1201 N SAMPLE DR");
+    expect(a.unit).toBe("2412");
+    expect(l.advertisedBuildingName).toBeNull();
+    expect(l.price).toBe(4219);
+    expect(l.kind).toBe("rent");
+    expect(l.beds).toBe(1);
+    expect(l.sqft).toBe(785);
+    expect(l.amenities).toContain("Elevator");
+    expect(l.amenities).not.toContain("Pool");
+    expect(l.geo).toEqual({ lat: 41.9042, lng: -87.6326 });
+  });
+
+  it("Apartments.com property (live structure): keeps a digit-leading name, ignores the site's own address", () => {
+    const url = "https://www.apartments.com/626-on-the-sample-chicago-il/abc1234/";
+    const l = extractListing(snap("apartments-live-structure.html", url));
+    expect(l.advertisedBuildingName).toBe("626 on the Sample");
+    expect(l.addressText).toBe("626 S Sample Ave, Chicago, IL 60605");
+    expect(l.geo).toEqual({ lat: 41.874, lng: -87.6259 });
+    expect(l.price).toBe(1669);
+    expect(l.priceText).toBe("$1,669 - $6,214");
+    expect(l.beds).toBe(0);
+    expect(l.baths).toBe(1);
+    expect(l.sqft).toBe(431);
+    expect(l.concessions).toMatch(/2 MONTHS FREE|two months FREE/i);
+    expect(l.fees).toEqual(expect.arrayContaining([
+      { label: "Application fee", amount: 65 },
+      { label: "Administrative fee", amount: 450 },
+      { label: "Community fee", amount: 50 },
+      { label: "Damage liability waiver", amount: 17 },
+    ]));
+    expect(l.amenities).toEqual(expect.arrayContaining(["Pool", "Fitness center", "Elevator", "Doorman / front desk", "Controlled access", "Package room / lockers"]));
+    expect(l.amenities).not.toContain("In-unit laundry"); // nearby section and FAQ
+    expect(l.amenities).not.toContain("Rooftop deck");
+    expect(l.pets).toMatchObject({ cats: true, dogs: true }); // JSON-LD petsAllowed; "Cats only" is another property
+    expect(l.parkingFee).toBeNull();
+  });
+
+  it("parking text is a whole segment, never cut mid-word", async () => {
+    const { parseParking } = await import("../src/extraction/facts");
+    const r = parseParking("NEW SPECIAL ALERT: Sign now & receive up to two months FREE (on select floor plans)| Parking special available | Apply Today");
+    expect(r.parking).toBe("Parking special available");
+    expect(parseParking("Parking\nParking features: Yes, Attached, Garage").parking).toBe("Parking features: Yes, Attached, Garage");
+  });
+
   it("parses bedroom and size ranges from building pages", async () => {
     const { parseBeds, parseSqft } = await import("../src/extraction/facts");
     expect(parseBeds("Apartment building · 1-2 beds")).toBe(1);

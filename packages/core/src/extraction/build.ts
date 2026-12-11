@@ -1,4 +1,4 @@
-import { titleCase } from "../address/normalize";
+import { normalizeAddress, titleCase } from "../address/normalize";
 import type { ExtractedListing, ListingKind, ListingSite, PageSnapshot, PropertyType, SnapshotHints } from "../schemas/listing";
 import {
   findAddressInText,
@@ -15,7 +15,7 @@ import {
   parsePropertyType,
   parseSqft,
 } from "./facts";
-import { addressFromNode, amenityNames, geoFromNode, listingScope, num, offerKind, offerPrice, offerRange, parseJsonLd, petsAllowed, primaryListingNode, str, typesOf } from "./jsonld";
+import { addressFromNode, amenityNames, geoFromNode, isWithin, listingScope, num, offerKind, offerPrice, offerRange, parseJsonLd, petsAllowed, primaryListingNode, str, typesOf } from "./jsonld";
 
 /** What a site adapter contributes on top of the generic structured-data pipeline. */
 export interface AdapterOutput {
@@ -51,16 +51,41 @@ export function slugToTitle(slug: string): string {
   return titleCase(decodeURIComponent(slug).replace(/[-_]+/g, " ").trim());
 }
 
-/** Building names should not just be the street address. */
-function looksLikeAddress(name: string): boolean {
-  return /^\d+\s/.test(name.trim());
+/**
+ * True when an advertised "building name" is really just the street address ("750 N. Rush",
+ * "1201 N La Salle Dr"). Names that start with a number but are not the address stay ("626 on the Park").
+ */
+export function nameIsJustAddress(name: string, addressText: string | null): boolean {
+  if (!/^\d+\s/.test(name.trim())) return false;
+  if (!addressText) return true;
+  const n = normalizeAddress(name);
+  const a = normalizeAddress(addressText);
+  return n.houseNumber === a.houseNumber && n.streetName !== null && n.streetName === a.streetName;
+}
+
+function urlPath(u: string | null | undefined): string | null {
+  if (!u) return null;
+  try {
+    return new URL(u.split("#")[0] ?? u, "https://page.invalid").pathname.replace(/\/+$/, "").toLowerCase();
+  } catch {
+    return null;
+  }
 }
 
 export function buildListing(site: ListingSite, snapshot: PageSnapshot, out: AdapterOutput): ExtractedListing {
   const strategies = [...out.strategies];
   const nodes = parseJsonLd(snapshot.jsonLd);
-  const primary = primaryListingNode(nodes);
+  // Prefer structured data that declares this page as its URL. Pages often embed dozens of
+  // blocks for nearby or similar listings (Redfin embeds about 35), each with its own price.
+  const pagePaths = new Set([urlPath(snapshot.url), urlPath(snapshot.canonical)].filter((p): p is string => Boolean(p) && p !== ""));
+  const pageNodes = nodes.filter((n) => {
+    const p = urlPath(str(n["url"]) ?? str(n["@id"]));
+    return p !== null && pagePaths.has(p);
+  });
+  const pageScope = nodes.filter((n) => pageNodes.some((p) => isWithin(n, p)));
+  const primary = (pageScope.length > 0 ? primaryListingNode(pageScope) : null) ?? primaryListingNode(nodes);
   if (nodes.length > 0) strategies.push("json-ld");
+  if (pageNodes.length > 0) strategies.push("json-ld-page-match");
   const ldTypes = primary ? typesOf(primary) : [];
   const ldAddress = primary ? addressFromNode(primary) : null;
 
@@ -79,14 +104,14 @@ export function buildListing(site: ListingSite, snapshot: PageSnapshot, out: Ada
   let advertisedBuildingName = out.advertisedBuildingName ?? null;
   if (!advertisedBuildingName && primary && ldTypes.some((t) => t === "ApartmentComplex" || t === "Residence" || t === "GatedResidenceCommunity")) {
     const n = str(primary["name"]);
-    if (n && !looksLikeAddress(n)) advertisedBuildingName = n;
+    if (n && !nameIsJustAddress(n, addressText)) advertisedBuildingName = n;
   }
-  if (advertisedBuildingName && looksLikeAddress(advertisedBuildingName)) advertisedBuildingName = null;
+  if (advertisedBuildingName && nameIsJustAddress(advertisedBuildingName, addressText)) advertisedBuildingName = null;
 
   const haystack = [out.priceText ?? "", out.factsText ?? "", snapshot.meta["og:title"] ?? "", snapshot.meta["description"] ?? "", snapshot.title, snapshot.text].join("\n");
   // Price precedence: the adapter's price element, then structured offers, then free text.
   // Free text is last because pages often show other listings' prices nearby.
-  const scoped = listingScope(nodes, primary);
+  const scoped = [...new Set([...listingScope(nodes, primary), ...pageScope])];
   const adapterPrice = out.priceText ? parsePrice(out.priceText) : null;
   const range = offerRange(scoped);
   const ldPrice = range?.low ?? offerPrice(scoped);
@@ -94,7 +119,7 @@ export function buildListing(site: ListingSite, snapshot: PageSnapshot, out: Ada
   const price = adapterPrice?.price ?? ldPrice ?? textPrice?.price ?? null;
   const money = (n: number) => `$${n.toLocaleString("en-US")}`;
   const priceText = adapterPrice
-    ? out.priceText!.replace(/\s+/g, " ").trim().slice(0, 40)
+    ? adapterPrice.text
     : range
       ? range.low === range.high
         ? money(range.low)

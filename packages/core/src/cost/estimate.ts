@@ -23,7 +23,7 @@ export interface CostOptions {
   extraMonthly: number | null;
 }
 
-const MONTHLY_FEE = /pet rent|amenity fee|utility fee|trash fee|hoa (?:fee|dues)/i;
+const MONTHLY_FEE = /pet rent|amenity fee|community fee|damage (?:liability )?waiver|utility fee|trash fee|hoa (?:fee|dues)/i;
 const UPFRONT_FEE = /application|admin|move[- ]in|security deposit|holding deposit|pet (?:fee|deposit)|elevator|reservation|lease (?:initiation|processing)/i;
 
 /** Estimate total monthly cost and move-in cost from advertised numbers. Unknowns are listed, not guessed. */
