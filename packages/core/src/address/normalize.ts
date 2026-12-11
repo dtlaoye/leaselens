@@ -104,7 +104,11 @@ function parseStreetSegment(segment: string, allowTrailingCity: boolean): Street
   const num = tokens[0] ? HOUSE_NUMBER.exec(tokens[0]) : null;
   if (num) {
     parts.houseNumber = num[1] ?? null;
-    const to = num[2];
+    let to = num[2];
+    // Shorthand ranges: "3432-40" means 3432 through 3440.
+    if (to && parts.houseNumber && /^\d+$/.test(to) && /^\d+$/.test(parts.houseNumber) && to.length < parts.houseNumber.length) {
+      to = parts.houseNumber.slice(0, parts.houseNumber.length - to.length) + to;
+    }
     if (to && parts.houseNumber && /^\d+$/.test(to) && /^\d+$/.test(parts.houseNumber) && Number(to) > Number(parts.houseNumber)) {
       parts.houseNumberTo = to;
     } else if (to) {

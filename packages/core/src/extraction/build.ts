@@ -1,4 +1,5 @@
 import { normalizeAddress, titleCase } from "../address/normalize";
+import { nameSimilarity } from "../resolution/similarity";
 import type { ExtractedListing, ListingKind, ListingSite, PageSnapshot, PropertyType, SnapshotHints } from "../schemas/listing";
 import {
   findAddressInText,
@@ -136,7 +137,10 @@ export function buildListing(site: ListingSite, snapshot: PageSnapshot, out: Ada
 
   const text = snapshot.text;
   // Recognized amenities first; structured extras (often kitchen finishes) are deduped and capped.
-  const recognized = findAmenities(text, out.amenities ?? []);
+  // Chips that render without separators ("DishwasherIn-unit laundry") are split at case changes
+  // for amenity matching only.
+  const unglue = (s: string) => s.replace(/([a-z])([A-Z])/g, "$1\n$2");
+  const recognized = findAmenities(unglue(text), (out.amenities ?? []).map(unglue));
   const key = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
   const seen = new Set(recognized.map(key));
   const extras: string[] = [];
@@ -207,5 +211,18 @@ export function buildListing(site: ListingSite, snapshot: PageSnapshot, out: Ada
     ["management or agent", listing.managementOrAgent],
   ];
   listing.missing = checks.filter(([, v]) => v === null || v === undefined).map(([k]) => k);
+
+  // "Listed by <the building itself>" is not management information.
+  if (listing.managementOrAgent && listing.advertisedBuildingName && nameSimilarity(listing.managementOrAgent, listing.advertisedBuildingName) >= 0.85) {
+    listing.managementOrAgent = null;
+    listing.missing.push("management or agent");
+  }
+
+  // Some sites label every home "SingleFamilyResidence" in structured data. A unit number rules that
+  // out: with HOA dues it is almost certainly a condo; otherwise leave the type unknown.
+  if (listing.propertyType === "single_family" && listing.addressText) {
+    const hasUnit = normalizeAddress(listing.addressText, { unitHint: listing.unitHint }).unit !== null;
+    if (hasUnit) listing.propertyType = listing.fees.some((f) => f.label === "HOA dues") ? "condo" : "unknown";
+  }
   return listing;
 }

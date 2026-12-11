@@ -83,9 +83,12 @@ export function cleanAgent(values: string[]): string | null {
   const parts: string[] = [];
   for (const v of values) {
     const cleaned = v
+      .replace(/\bbrokered by\b/gi, ",")
       .replace(/\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/g, " ")
       .replace(/\b(listed by( management company| property owner| owner)?|leasing agent|listing agent|verified source|contact( agent)?|get in touch|request a tour|message|broker(age)?:?|agent:?)\b/gi, " ")
       .replace(/\s+/g, " ")
+      .replace(/\s+,/g, ",")
+      .replace(/,(\s*,)+/g, ",")
       .replace(/^[\s,:·]+|[\s,:·]+$/g, "")
       .trim();
     if (cleaned.length >= 3 && cleaned.length <= 80 && !parts.includes(cleaned)) parts.push(cleaned);
@@ -221,32 +224,68 @@ export const realtorAdapter: ListingAdapter = {
   id: "realtor",
   label: "Realtor.com",
   matches: (url) => host(url, "realtor.com"),
-  isListingPage: (url) => /\/(realestateandhomes-detail|rentals\/details)\//.test(url.pathname),
+  isListingPage: (url) => /^\/(realestateandhomes-detail|rentals\/details)\/[^/]+/.test(url.pathname),
   hints: {
-    price: '[data-testid="list-price"], [data-testid="price"], [data-label="pc-price"]',
-    address: '[data-testid="address-line-1"], [data-testid="address"], h1',
-    facts: '[data-testid="property-meta"], [data-testid="property-meta-container"]',
-    amenities: '[data-testid="amenities"] li, [data-testid="features"] li',
+    // Verified against live Realtor.com pages (Dec 2026): rentals (/rentals/details/) and sales
+    // (/realestateandhomes-detail/) use different layouts. Sales pages have <main>; rentals do not.
+    __root: '[data-testid="ldp-page-container"], main',
+    // Similar homes, history, neighborhood, environmental risk, mortgage estimates, AI question seeds, footers.
+    __exclude:
+      '[data-testid="similar_homes"], [data-testid="ml-similar-homes"], [data-testid="property-history"], [data-testid="neighborhood"], [data-testid="ldp-environmental-risk"], [data-testid="ldp-monthly-payment-and-lender"], [data-testid="ldp-commute-time"], [data-testid="ldpFooterContent"], [data-testid="ldp-footer-additional-information"], [data-testid="rentals-footer-additional-information"], [data-testid="real-answers-seeds"], [data-testid="global-nav-default"], [data-testid="fixed-header"], [data-testid="seoLinkingData"], [data-testid="top-ldp-cleanup-affordability"], [data-testid="verified-disclaimer-container"], [data-testid="accuracy-container"]',
+    price: '[data-testid="rentals-list-price"], [data-testid="ldp-list-price"], [data-testid="list-price"]',
+    // Rentals: "address" is the building name on community pages and the address on unit pages;
+    // "sub-address" holds the address on community pages. Sales: "top-page-address".
+    address: '[data-testid="sub-address"], [data-testid="top-page-address"], [data-testid="address"]',
+    name: '[data-testid="address"], h1',
+    facts: '[data-testid="top-ldp-cleanup-key-facts"], [data-testid="top-page-highlighted-facts"], [data-testid="property-meta"]',
+    amenities: '[data-testid="rentals-highlights"] li, [data-testid="rentals-highlights"] span, [data-testid="ldp-highlights"] li, [data-testid="ldp-highlights"] span, [data-testid="amenities"] li, [data-testid="features"] li',
+    special: '[data-testid="top-ldp-cleanup-rent-special"]',
+    agent: '[data-testid="agent-broker-details"]',
   },
   parse(s, url) {
     const strategies: string[] = [];
     let addressText: string | null = null;
     const m = /\/(?:realestateandhomes-detail|rentals\/details)\/([^/?]+)/.exec(url.pathname);
     if (m?.[1]) {
-      // "400-E-Randolph-St-Apt-1204_Chicago_IL_60601_M12345-67890"
+      // "400-E-Randolph-St-Apt-1204_Chicago_IL_60601_M12345-67890", "6248-6256-S-Western-Ave-2400_...",
+      // "3432-40-W-Franklin-Blvd_...", "4958-S-Kedvale-Ave-Full_..." (whole home)
       const [street, city, state, zip] = m[1].split("_");
-      const streetText = street ? addressSlug(street) : null;
-      if (streetText && city && state && zip) {
+      const streetText = street
+        ? street
+            .replace(/-Full$/i, "")
+            .replace(/^(\d+)-(\d+)-/, "$1~$2-")
+            .replace(/-/g, " ")
+            .replace("~", "-")
+        : null;
+      if (streetText && /^\d+/.test(streetText) && city && state && zip) {
         addressText = `${streetText}, ${city.replace(/-/g, " ")}, ${state} ${zip}`;
         strategies.push("url-slug");
       }
     }
+    const shown = (s.hints["address"] ?? []).find((t) => /^\d/.test(t) && /\b\d{5}\b/.test(t));
+    if (shown) {
+      addressText = shown;
+      strategies.push("selector");
+    }
+    const nameCandidate = first(s.hints["name"]);
+    const advertisedBuildingName = nameCandidate && !/^\d/.test(nameCandidate) ? nameCandidate : null;
+    // Key facts read "1 - 3 - beds 1 - baths 797 - sqft" (rentals) or "beds 4 baths 4.5 ... square feet 5,890" (sales).
+    let facts = (s.hints["facts"] ?? []).join(" ").replace(/\s+-\s+(?=(?:beds?|baths?|sqft)\b)/gi, " ");
+    if (/^\s*beds?\s+\d/i.test(facts)) {
+      // Sales layout puts the label first.
+      facts = facts
+        .replace(/\bbeds?\s+(\d+(?:\.\d+)?)/gi, "$1 beds")
+        .replace(/\bbaths?\s+(\d+(?:\.\d+)?)/gi, "$1 baths")
+        .replace(/\b(?:sqft\s+)?square feet\s+([\d,]+)/gi, "$1 sqft");
+    }
     return {
       addressText,
+      advertisedBuildingName,
       priceText: first(s.hints["price"]),
-      factsText: (s.hints["facts"] ?? []).join(" "),
-      amenities: s.hints["amenities"] ?? [],
-      kind: /\/rentals\//.test(url.pathname) ? "rent" : undefined,
+      factsText: facts,
+      amenities: [...(s.hints["amenities"] ?? []), ...(s.hints["special"] ?? [])],
+      managementOrAgent: cleanAgent(s.hints["agent"] ?? []),
+      kind: /\/rentals\//.test(url.pathname) ? "rent" : /realestateandhomes-detail/.test(url.pathname) ? "sale" : undefined,
       strategies,
     };
   },

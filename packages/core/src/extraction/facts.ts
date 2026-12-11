@@ -100,6 +100,15 @@ export function parsePets(text: string): PetPolicy {
   if (/\bdogs?\s*(?:ok|allowed|welcome|friendly)\b|\bdogs?: (?:yes|allowed)/.test(t)) dogs = true;
   if (/\bno cats\b/.test(t)) cats = false;
   if (/\bno dogs\b/.test(t)) dogs = false;
+  // "Pets - Yes" / "Pets: No" (Realtor.com key facts)
+  if (/\bpets\s*[-:]\s*yes\b/.test(t) && cats === null && dogs === null) {
+    cats = true;
+    dogs = true;
+  }
+  if (/\bpets\s*[-:]\s*no\b/.test(t)) {
+    cats = false;
+    dogs = false;
+  }
   if (/\bcats only\b/.test(t)) {
     cats = true;
     dogs = false;
@@ -154,6 +163,9 @@ export function parseFees(text: string): Array<{ label: string; amount: number |
   // "$788/mo HOA" (amount before the label, as Zillow shows it)
   const hoa = /(\$\s?[\d,]+)\s*(?:\/\s*mo(?:nth)?|monthly|per month)\s*HOA\b/i.exec(text);
   if (hoa?.[1] && out.get("HOA dues") == null) out.set("HOA dues", parseMoney(hoa[1]));
+  // "HOA $8,876/mo" (label before amount)
+  const hoa2 = /\bHOA\s*(?:fee|dues)?\s*:?\s*(\$\s?[\d,]+)\s*(?:\/\s*mo(?:nth)?|monthly|per month)/i.exec(text);
+  if (hoa2?.[1] && out.get("HOA dues") == null) out.set("HOA dues", parseMoney(hoa2[1]));
   // "$25/mo Monthly pet rent" (Redfin policies)
   const petRent = /(\$\s?[\d,]+)\s*\/\s*mo\s+monthly pet rent/i.exec(text);
   if (petRent?.[1] && out.get("Pet rent") == null) out.set("Pet rent", parseMoney(petRent[1]));

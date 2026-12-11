@@ -1,7 +1,8 @@
 # Known limitations
 
 ## Extraction
-- The **Zillow**, **Redfin** and **Apartments.com** adapters were checked against live building and unit pages in Dec 2026 (Zillow `/apartments/` and `/homedetails/`, including a listing opened over search results; Redfin rental building and unit pages; Apartments.com property pages). Regression fixtures reproduce those structures. The **Realtor.com** adapter is still tested only against a synthetic fixture.
+- All four site adapters were checked against live pages in Dec 2026: **Zillow** (`/apartments/` and `/homedetails/`, including a listing opened over search results), **Redfin** (rental building and unit pages), **Apartments.com** (property pages) and **Realtor.com** (rental community, rental unit and for-sale pages). Regression fixtures reproduce those structures.
+- Realtor.com marks many condo units as `SingleFamilyResidence` in its structured data; LeaseLens reports a unit with HOA dues as a condo and otherwise leaves the type unknown.
 - Redfin's older for-sale page layout (`abp-*` selectors) is kept as a fallback but was not re-verified; rental pages use the newer `bp-*` layout.
 - Apartments.com does not show the management company as text (only a logo), so management is usually missing there.
 - Building pages describe several units, so beds, baths, size and price show the smallest option or the advertised range rather than one unit. Apartments.com's price is its "Total Monthly Price", which includes required monthly fees.

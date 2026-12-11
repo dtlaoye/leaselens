@@ -173,6 +173,65 @@ describe("listing extraction", () => {
     expect(l.parkingFee).toBeNull();
   });
 
+  it("Realtor.com rental community (live structure): name vs address, priceSpecification, key facts", () => {
+    const url = "https://www.realtor.com/rentals/details/3555-S-Sample-Ave_Chicago_IL_60653_M00000-00001";
+    const l = extractListing(snap("realtor-community-live-structure.html", url));
+    expect(l.advertisedBuildingName).toBe("Lake Sample Village");
+    expect(l.addressText).toBe("3555 S Sample Ave, Chicago, IL 60653");
+    expect(l.price).toBe(1100);
+    expect(l.priceText).toBe("$1,100 - $1,693/mo");
+    expect(l.kind).toBe("rent");
+    expect(l.beds).toBe(1);
+    expect(l.baths).toBe(1);
+    expect(l.pets).toMatchObject({ cats: true, dogs: true });
+    expect(l.amenities).toEqual(expect.arrayContaining(["Laundry in building", "Elevator"]));
+    expect(l.amenities).not.toContain("Pool"); // AI question seeds are excluded
+    expect(l.amenities).not.toContain("Doorman / front desk");
+    expect(l.amenities).not.toContain("In-unit laundry");
+    expect(l.concessions).toMatch(/1 month free/);
+    expect(l.geo).toEqual({ lat: 41.82953, lng: -87.60939 });
+    expect(l.managementOrAgent).toBeNull(); // never echo the building's own name as "management"
+  });
+
+  it("Realtor.com rental unit (live structure): address range, bare unit, glued highlights", () => {
+    const url = "https://www.realtor.com/rentals/details/6248-6256-S-Sample-Ave-2400_Chicago_IL_60636_M00000-00002";
+    const l = extractListing(snap("realtor-unit-live-structure.html", url));
+    const a = normalizeAddress(l.addressText!, { unitHint: l.unitHint });
+    expect(a).toMatchObject({ houseNumber: "6248", houseNumberTo: "6256", streetName: "SAMPLE", unit: "2400", zip: "60636" });
+    expect(l.price).toBe(1750);
+    expect(l.beds).toBe(2);
+    expect(l.baths).toBe(1);
+    expect(l.sqft).toBe(797);
+    expect(l.amenities).toEqual(expect.arrayContaining(["Dishwasher", "In-unit laundry"]));
+  });
+
+  it("Realtor.com for-sale (live structure): label-first facts, HOA, agent, no similar-home leakage", () => {
+    const url = "https://www.realtor.com/realestateandhomes-detail/363-E-Sample-Dr-Unit-7601_Chicago_IL_60601_M00000-00003";
+    const l = extractListing(snap("realtor-sale-live-structure.html", url));
+    expect(normalizeAddress(l.addressText!).unit).toBe("7601");
+    expect(l.price).toBe(10995000);
+    expect(l.priceText).toBe("$10,995,000");
+    expect(l.kind).toBe("sale");
+    expect(l.beds).toBe(4);
+    expect(l.baths).toBe(4.5);
+    expect(l.sqft).toBe(5890);
+    expect(l.fees).toContainEqual({ label: "HOA dues", amount: 8876 });
+    expect(l.managementOrAgent).toBe("Jordan Example, SAMPLE REALTY");
+    expect(l.propertyType).toBe("condo"); // JSON-LD says SingleFamilyResidence, but it is a unit with HOA dues
+    expect(l.amenities).not.toContain("Doorman / front desk");
+    expect(l.amenities).not.toContain("Pool");
+  });
+
+  it("Realtor.com URL slugs: shorthand ranges and whole-home listings", () => {
+    const n = (u: string) => {
+      const l = extractListing({ url: u, title: "", canonical: null, jsonLd: [], meta: {}, h1: null, hints: {}, text: "", capturedAt: "2026-12-11T00:00:00Z" });
+      return normalizeAddress(l.addressText!);
+    };
+    expect(n("https://www.realtor.com/rentals/details/3432-40-W-Franklin-Blvd_Chicago_IL_60624_M1-2")).toMatchObject({ houseNumber: "3432", houseNumberTo: "3440", streetSuffix: "BLVD" });
+    expect(n("https://www.realtor.com/rentals/details/4958-S-Kedvale-Ave-Full_Chicago_IL_60632_M1-2")).toMatchObject({ streetLine: "4958 S KEDVALE AVE", unit: null });
+    expect(n("https://www.realtor.com/rentals/details/5671-N-Clark-St-Apt-2R_Chicago_IL_60660_M1-2")).toMatchObject({ streetLine: "5671 N CLARK ST", unit: "2R" });
+  });
+
   it("parking text is a whole segment, never cut mid-word", async () => {
     const { parseParking } = await import("../src/extraction/facts");
     const r = parseParking("NEW SPECIAL ALERT: Sign now & receive up to two months FREE (on select floor plans)| Parking special available | Apply Today");

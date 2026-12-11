@@ -162,7 +162,9 @@ export function offerRange(nodes: JsonObject[]): { low: number; high: number } |
   const prices: number[] = [];
   for (const n of nodes) {
     if (!isOffer(n)) continue;
-    for (const v of [n["price"], n["lowPrice"], n["highPrice"]]) {
+    // Realtor.com puts rent in offers.priceSpecification (minPrice/maxPrice or price).
+    const spec = isObject(n["priceSpecification"]) ? (n["priceSpecification"] as JsonObject) : {};
+    for (const v of [n["price"], n["lowPrice"], n["highPrice"], spec["price"], spec["minPrice"], spec["maxPrice"]]) {
       const p = num(v);
       if (p !== null && p >= 300) prices.push(p);
     }
