@@ -1,0 +1,74 @@
+/*
+ * LeaseLens design tokens. The only place raw color values live.
+ * Components use the Tailwind theme names mapped in globals.css (bg-surface, text-fg-muted, ...).
+ * Palette: warm neutral surfaces, one restrained teal accent, semantic tones for trust levels.
+ */
+:root {
+  color-scheme: light;
+  --ll-bg: #f7f6f3;
+  --ll-surface: #ffffff;
+  --ll-surface-2: #f1f0ec;
+  --ll-surface-3: #e8e6e0;
+  --ll-border: #e2dfd8;
+  --ll-border-strong: #cfcbc2;
+  --ll-fg: #1c1b19;
+  --ll-fg-muted: #57544e;
+  --ll-fg-subtle: #75716a;
+
+  --ll-accent: #0f6e66;
+  --ll-accent-hover: #0b5a53;
+  --ll-accent-fg: #ffffff;
+  --ll-accent-soft: #e3f1ef;
+  --ll-accent-soft-fg: #0b5a53;
+
+  --ll-success: #23794a;
+  --ll-success-soft: #e5f3ea;
+  --ll-warning: #8a5a00;
+  --ll-warning-soft: #fbf0d9;
+  --ll-danger: #b3261e;
+  --ll-danger-soft: #fbe7e5;
+  --ll-info: #2f5d9a;
+  --ll-info-soft: #e6eef9;
+  --ll-demo: #7a3fa0;
+  --ll-demo-soft: #f3e9f8;
+
+  --ll-focus: #0f6e66;
+  --ll-shadow-sm: 0 1px 2px rgb(28 27 25 / 0.06);
+  --ll-shadow-md: 0 1px 2px rgb(28 27 25 / 0.05), 0 4px 12px rgb(28 27 25 / 0.06);
+  --ll-overlay: rgb(28 27 25 / 0.32);
+}
+
+:root.dark {
+  color-scheme: dark;
+  --ll-bg: #121211;
+  --ll-surface: #1a1a18;
+  --ll-surface-2: #222220;
+  --ll-surface-3: #2c2c29;
+  --ll-border: #2f2f2c;
+  --ll-border-strong: #42423e;
+  --ll-fg: #eeede9;
+  --ll-fg-muted: #b3b0a9;
+  --ll-fg-subtle: #8f8c85;
+
+  --ll-accent: #4cc2b5;
+  --ll-accent-hover: #6fd3c7;
+  --ll-accent-fg: #0b1f1d;
+  --ll-accent-soft: #15302d;
+  --ll-accent-soft-fg: #8fe0d6;
+
+  --ll-success: #6fcf97;
+  --ll-success-soft: #173023;
+  --ll-warning: #f0bf5c;
+  --ll-warning-soft: #33280f;
+  --ll-danger: #f2877f;
+  --ll-danger-soft: #3a1c1a;
+  --ll-info: #8fb4ec;
+  --ll-info-soft: #18243a;
+  --ll-demo: #d1a2ef;
+  --ll-demo-soft: #2c1b38;
+
+  --ll-focus: #4cc2b5;
+  --ll-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --ll-shadow-md: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 14px rgb(0 0 0 / 0.35);
+  --ll-overlay: rgb(0 0 0 / 0.55);
+}

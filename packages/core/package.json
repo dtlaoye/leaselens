@@ -1,0 +1,23 @@
+{
+  "name": "@leaselens/core",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Pure, framework-free domain logic shared by the extension and the server.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "jsdom": "^31.2.0",
+    "@types/jsdom": "*",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

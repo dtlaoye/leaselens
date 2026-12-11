@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- SYNTHETIC FIXTURE: fictional building and data. Reproduces the structure of a live Zillow building page
+     (Dec 2026): no <main>, bdp-wrapper container, nested JSON-LD (RealEstateListing.about = ApartmentComplex),
+     a side list of OTHER rentals, and a footer full of amenity link lists. -->
+<html><head>
+<title>Sample Tower - 321 N Sample St Chicago IL (4 units available) | Zillow</title>
+<meta property="og:title" content="Sample Tower - 321 N Sample St Chicago IL (4 units available) | Zillow">
+<meta name="description" content="Sample Tower apartment community at 321 N Sample St, offers units from 640 - 1200 sqft, a Pet-friendly, In-unit dryer, and In-unit washer.">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":["RealEstateListing","Product"],"name":"Sample Tower","about":{"@type":"ApartmentComplex","name":"Sample Tower","address":{"@type":"PostalAddress","streetAddress":"321 N Sample St","addressLocality":"Chicago","addressRegion":"IL","postalCode":"60611"},"geo":{"@type":"GeoCoordinates","latitude":41.8964,"longitude":-87.6258},"petsAllowed":true,"amenityFeature":[{"@type":"LocationFeatureSpecification","name":"Mail Room","value":true},{"@type":"LocationFeatureSpecification","name":"Maintenance On Site","value":true}]},"offers":[{"@type":"AggregateOffer","businessFunction":"http://purl.org/goodrelations/v1#LeaseOut","lowPrice":2479,"highPrice":3004,"name":"1 Bedroom - 1 Bathroom"},{"@type":"Offer","businessFunction":"http://purl.org/goodrelations/v1#LeaseOut","price":4478,"name":"2 Bedroom - 2.5 Bathroom"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1,"item":{"@type":["RealEstateListing","Product"],"offers":{"@type":"Offer","businessFunction":"http://purl.org/goodrelations/v1#Sell","price":199000},"about":{"@type":"Apartment","address":{"@type":"PostalAddress","streetAddress":"99 W Other St","addressLocality":"Chicago","addressRegion":"IL","postalCode":"60610"}}}}]}</script>
+</head><body>
+<div data-testid="main-wrapper">
+  <div data-testid="search-page-list-container">
+    <h2>Chicago IL Rental Listings</h2>
+    <article><span>$2,380/mo</span> Studio 1 ba 534 sqft Condo for rent. Other Building, 1529 N Other St #527, Chicago, IL 60642. In-unit laundry. Pool. Doorman.</article>
+  </div>
+  <div data-testid="bdp-wrapper">
+    <h1>Sample Tower</h1>
+    <h2>321 N Sample St, Chicago, IL 60611</h2>
+    <div data-testid="macro-data-view">Special offer! Limited-Time Special: Receive up to 1/2 month free on select apartments! Offer valid on a minimum 12-month lease.
+      Apartment building · 1-2 beds · Cats only · Air conditioning (central)</div>
+    <div data-testid="unit-table-body">Unit 2002 1 bd, 1 ba 640 Now $2,479 Unit 1106 1 bd, 1 ba 640 Jan 1 $2,490</div>
+    <div data-testid="listing-agent-header">Listed by management company</div>
+    <div data-testid="listing-agent-container">Leasing Agent Northline Residential Verified source (312) 555-0100</div>
+    <div data-testid="community-features-container">Community insights about Chicago. Streets are well-lit. Parking is easy. Quiet at night.</div>
+    <div data-testid="nearby-cities-info">Nearby cities: Evanston condos for rent, Oak Park apartments with doorman and pool</div>
+  </div>
+  <footer data-testid="footer">Nearby Chicago Condos for Rent. Choose Apartment by Amenity: In-unit laundry, Pool, Doorman, Rooftop deck. Pet friendly apartments.</footer>
+</div>
+</body></html>

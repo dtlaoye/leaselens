@@ -1,0 +1,23 @@
+{
+  "name": "leaselens",
+  "private": true,
+  "version": "0.1.0",
+  "description": "LeaseLens: an evidence-first apartment research companion for Chrome.",
+  "type": "module",
+  "packageManager": "pnpm@10.34.1",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @leaselens/server --filter @leaselens/extension dev",
+    "dev:server": "pnpm --filter @leaselens/server dev",
+    "dev:extension": "pnpm --filter @leaselens/extension dev",
+    "build": "pnpm --filter @leaselens/extension build && pnpm --filter @leaselens/server build",
+    "zip": "pnpm --filter @leaselens/extension zip",
+    "test": "pnpm -r --if-present test",
+    "test:e2e": "pnpm --filter @leaselens/extension test:e2e",
+    "typecheck": "pnpm -r --if-present typecheck"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

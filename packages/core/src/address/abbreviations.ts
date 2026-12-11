@@ -1,0 +1,120 @@
+/** USPS Publication 28 abbreviations (common subset) used for deterministic normalization. */
+
+export const DIRECTIONALS: Record<string, string> = {
+  NORTH: "N",
+  SOUTH: "S",
+  EAST: "E",
+  WEST: "W",
+  NORTHEAST: "NE",
+  NORTHWEST: "NW",
+  SOUTHEAST: "SE",
+  SOUTHWEST: "SW",
+  N: "N",
+  S: "S",
+  E: "E",
+  W: "W",
+  NE: "NE",
+  NW: "NW",
+  SE: "SE",
+  SW: "SW",
+};
+
+export const STREET_SUFFIXES: Record<string, string> = {
+  ALLEY: "ALY", ALY: "ALY",
+  AVENUE: "AVE", AVE: "AVE", AV: "AVE", AVEN: "AVE", AVENU: "AVE", AVN: "AVE",
+  BEND: "BND", BND: "BND",
+  BOULEVARD: "BLVD", BLVD: "BLVD", BOUL: "BLVD", BOULV: "BLVD",
+  CENTER: "CTR", CTR: "CTR", CENTRE: "CTR",
+  CIRCLE: "CIR", CIR: "CIR", CIRC: "CIR",
+  COURT: "CT", CT: "CT",
+  COVE: "CV", CV: "CV",
+  CRESCENT: "CRES", CRES: "CRES",
+  CROSSING: "XING", XING: "XING",
+  DRIVE: "DR", DR: "DR", DRV: "DR",
+  EXPRESSWAY: "EXPY", EXPY: "EXPY",
+  FREEWAY: "FWY", FWY: "FWY",
+  HEIGHTS: "HTS", HTS: "HTS",
+  HIGHWAY: "HWY", HWY: "HWY",
+  LANDING: "LNDG", LNDG: "LNDG",
+  LANE: "LN", LN: "LN",
+  LOOP: "LOOP",
+  MALL: "MALL",
+  PARK: "PARK",
+  PARKWAY: "PKWY", PKWY: "PKWY", PKY: "PKWY",
+  PASS: "PASS",
+  PATH: "PATH",
+  PIKE: "PIKE",
+  PLACE: "PL", PL: "PL",
+  PLAZA: "PLZ", PLZ: "PLZ",
+  POINT: "PT", PT: "PT",
+  ROAD: "RD", RD: "RD",
+  ROW: "ROW",
+  RUN: "RUN",
+  SQUARE: "SQ", SQ: "SQ",
+  STREET: "ST", ST: "ST", STR: "ST", STRT: "ST",
+  TERRACE: "TER", TER: "TER", TERR: "TER",
+  TRAIL: "TRL", TRL: "TRL",
+  WALK: "WALK",
+  WAY: "WAY", WY: "WAY",
+};
+
+/** Display casing for normalized suffixes ("AVE" -> "Ave"). */
+export function displaySuffix(code: string): string {
+  return code.charAt(0) + code.slice(1).toLowerCase();
+}
+
+export const UNIT_DESIGNATORS: Record<string, string> = {
+  APARTMENT: "APT",
+  APT: "APT",
+  UNIT: "UNIT",
+  SUITE: "STE",
+  STE: "STE",
+  FLOOR: "FL",
+  FL: "FL",
+  ROOM: "RM",
+  RM: "RM",
+  PENTHOUSE: "PH",
+  PH: "PH",
+  LOFT: "LOFT",
+  BASEMENT: "BSMT",
+  BSMT: "BSMT",
+  "#": "#",
+};
+
+export const ORDINAL_WORDS: Record<string, string> = {
+  FIRST: "1ST",
+  SECOND: "2ND",
+  THIRD: "3RD",
+  FOURTH: "4TH",
+  FIFTH: "5TH",
+  SIXTH: "6TH",
+  SEVENTH: "7TH",
+  EIGHTH: "8TH",
+  NINTH: "9TH",
+  TENTH: "10TH",
+  ELEVENTH: "11TH",
+  TWELFTH: "12TH",
+  THIRTEENTH: "13TH",
+  FOURTEENTH: "14TH",
+  FIFTEENTH: "15TH",
+  SIXTEENTH: "16TH",
+  SEVENTEENTH: "17TH",
+  EIGHTEENTH: "18TH",
+  NINETEENTH: "19TH",
+  TWENTIETH: "20TH",
+};
+
+export const US_STATES: Record<string, string> = {
+  ALABAMA: "AL", ALASKA: "AK", ARIZONA: "AZ", ARKANSAS: "AR", CALIFORNIA: "CA", COLORADO: "CO",
+  CONNECTICUT: "CT", DELAWARE: "DE", "DISTRICT OF COLUMBIA": "DC", FLORIDA: "FL", GEORGIA: "GA",
+  HAWAII: "HI", IDAHO: "ID", ILLINOIS: "IL", INDIANA: "IN", IOWA: "IA", KANSAS: "KS", KENTUCKY: "KY",
+  LOUISIANA: "LA", MAINE: "ME", MARYLAND: "MD", MASSACHUSETTS: "MA", MICHIGAN: "MI", MINNESOTA: "MN",
+  MISSISSIPPI: "MS", MISSOURI: "MO", MONTANA: "MT", NEBRASKA: "NE", NEVADA: "NV", "NEW HAMPSHIRE": "NH",
+  "NEW JERSEY": "NJ", "NEW MEXICO": "NM", "NEW YORK": "NY", "NORTH CAROLINA": "NC", "NORTH DAKOTA": "ND",
+  OHIO: "OH", OKLAHOMA: "OK", OREGON: "OR", PENNSYLVANIA: "PA", "RHODE ISLAND": "RI",
+  "SOUTH CAROLINA": "SC", "SOUTH DAKOTA": "SD", TENNESSEE: "TN", TEXAS: "TX", UTAH: "UT", VERMONT: "VT",
+  VIRGINIA: "VA", WASHINGTON: "WA", "WEST VIRGINIA": "WV", WISCONSIN: "WI", WYOMING: "WY",
+  "PUERTO RICO": "PR",
+};
+
+export const STATE_CODES = new Set(Object.values(US_STATES));

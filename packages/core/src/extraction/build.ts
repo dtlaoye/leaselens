@@ -1,0 +1,186 @@
+import { titleCase } from "../address/normalize";
+import type { ExtractedListing, ListingKind, ListingSite, PageSnapshot, PropertyType, SnapshotHints } from "../schemas/listing";
+import {
+  findAddressInText,
+  findAmenities,
+  parseAvailability,
+  parseBaths,
+  parseBeds,
+  parseConcessions,
+  parseFees,
+  parseManagement,
+  parseParking,
+  parsePets,
+  parsePrice,
+  parsePropertyType,
+  parseSqft,
+} from "./facts";
+import { addressFromNode, amenityNames, geoFromNode, listingScope, num, offerKind, offerPrice, offerRange, parseJsonLd, petsAllowed, primaryListingNode, str, typesOf } from "./jsonld";
+
+/** What a site adapter contributes on top of the generic structured-data pipeline. */
+export interface AdapterOutput {
+  addressText?: string | null;
+  unitHint?: string | null;
+  advertisedBuildingName?: string | null;
+  priceText?: string | null;
+  factsText?: string | null;
+  amenities?: string[];
+  managementOrAgent?: string | null;
+  kind?: ListingKind;
+  propertyType?: PropertyType;
+  imageUrl?: string | null;
+  strategies: string[];
+}
+
+export interface ListingAdapter {
+  id: ListingSite;
+  label: string;
+  matches(url: URL): boolean;
+  /** True when the URL looks like a single listing or building page (not search results). */
+  isListingPage(url: URL): boolean;
+  hints: SnapshotHints;
+  parse(snapshot: PageSnapshot, url: URL): AdapterOutput;
+}
+
+export function first(values: string[] | undefined): string | null {
+  return values?.find((v) => v.trim().length > 0)?.trim() ?? null;
+}
+
+/** "outer-drive-east" -> "Outer Drive East" */
+export function slugToTitle(slug: string): string {
+  return titleCase(decodeURIComponent(slug).replace(/[-_]+/g, " ").trim());
+}
+
+/** Building names should not just be the street address. */
+function looksLikeAddress(name: string): boolean {
+  return /^\d+\s/.test(name.trim());
+}
+
+export function buildListing(site: ListingSite, snapshot: PageSnapshot, out: AdapterOutput): ExtractedListing {
+  const strategies = [...out.strategies];
+  const nodes = parseJsonLd(snapshot.jsonLd);
+  const primary = primaryListingNode(nodes);
+  if (nodes.length > 0) strategies.push("json-ld");
+  const ldTypes = primary ? typesOf(primary) : [];
+  const ldAddress = primary ? addressFromNode(primary) : null;
+
+  const metaAddress =
+    snapshot.meta["og:street-address"] && snapshot.meta["og:locality"]
+      ? `${snapshot.meta["og:street-address"]}, ${snapshot.meta["og:locality"]}, ${snapshot.meta["og:region"] ?? ""} ${snapshot.meta["og:postal-code"] ?? ""}`.trim()
+      : null;
+
+  let addressText = out.addressText ?? ldAddress?.full ?? metaAddress ?? null;
+  if (!out.addressText && ldAddress?.full) strategies.push("json-ld-address");
+  if (!addressText) {
+    addressText = findAddressInText([snapshot.title, snapshot.h1 ?? "", snapshot.meta["og:title"] ?? "", snapshot.text].join("\n"));
+    if (addressText) strategies.push("text-address");
+  }
+
+  let advertisedBuildingName = out.advertisedBuildingName ?? null;
+  if (!advertisedBuildingName && primary && ldTypes.some((t) => t === "ApartmentComplex" || t === "Residence" || t === "GatedResidenceCommunity")) {
+    const n = str(primary["name"]);
+    if (n && !looksLikeAddress(n)) advertisedBuildingName = n;
+  }
+  if (advertisedBuildingName && looksLikeAddress(advertisedBuildingName)) advertisedBuildingName = null;
+
+  const haystack = [out.priceText ?? "", out.factsText ?? "", snapshot.meta["og:title"] ?? "", snapshot.meta["description"] ?? "", snapshot.title, snapshot.text].join("\n");
+  // Price precedence: the adapter's price element, then structured offers, then free text.
+  // Free text is last because pages often show other listings' prices nearby.
+  const scoped = listingScope(nodes, primary);
+  const adapterPrice = out.priceText ? parsePrice(out.priceText) : null;
+  const range = offerRange(scoped);
+  const ldPrice = range?.low ?? offerPrice(scoped);
+  const textPrice = adapterPrice || ldPrice !== null ? null : parsePrice([out.factsText ?? "", snapshot.text].join("\n"));
+  const price = adapterPrice?.price ?? ldPrice ?? textPrice?.price ?? null;
+  const money = (n: number) => `$${n.toLocaleString("en-US")}`;
+  const priceText = adapterPrice
+    ? out.priceText!.replace(/\s+/g, " ").trim().slice(0, 40)
+    : range
+      ? range.low === range.high
+        ? money(range.low)
+        : `${money(range.low)} - ${money(range.high)}`
+      : ldPrice !== null
+        ? money(ldPrice)
+        : (textPrice?.text ?? null);
+  const priceFromText = adapterPrice ?? textPrice;
+
+  const factHay = [out.factsText ?? "", snapshot.meta["og:title"] ?? "", snapshot.meta["description"] ?? "", snapshot.title, snapshot.text].join("\n");
+  const beds = (primary ? (num(primary["numberOfBedrooms"]) ?? num(primary["numberOfRooms"])) : null) ?? parseBeds(factHay);
+  const baths = (primary ? (num(primary["numberOfBathroomsTotal"]) ?? num(primary["numberOfFullBathrooms"])) : null) ?? parseBaths(factHay);
+  const sqft = (primary ? num(primary["floorSize"]) : null) ?? parseSqft(factHay);
+
+  const text = snapshot.text;
+  // Recognized amenities first; structured extras (often kitchen finishes) are deduped and capped.
+  const recognized = findAmenities(text, out.amenities ?? []);
+  const key = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
+  const seen = new Set(recognized.map(key));
+  const extras: string[] = [];
+  for (const name of amenityNames(primary)) {
+    if (seen.has(key(name))) continue;
+    seen.add(key(name));
+    extras.push(name);
+  }
+  const amenities = [...recognized, ...extras.slice(0, 8)];
+  const parking = parseParking([text, ...(out.amenities ?? [])].join("\n"));
+  const pets = parsePets([text, ...(out.amenities ?? [])].join("\n"));
+  const ldPets = petsAllowed(scoped);
+  if (pets.cats === null && pets.dogs === null && ldPets !== null) {
+    pets.cats = ldPets;
+    pets.dogs = ldPets;
+  }
+
+  let kind: ListingKind = out.kind ?? offerKind(scoped) ?? (priceFromText && priceFromText.kind !== "unknown" ? priceFromText.kind : "unknown");
+  if (kind === "unknown") {
+    if (/\bfor rent\b|\/mo\b|per month|\brental\b/i.test(haystack)) kind = "rent";
+    else if (/\bfor sale\b/i.test(haystack)) kind = "sale";
+  }
+
+  const geo =
+    (primary ? geoFromNode(primary) : null) ??
+    scoped.map(geoFromNode).find(Boolean) ??
+    (snapshot.meta["place:location:latitude"] && snapshot.meta["place:location:longitude"]
+      ? { lat: Number(snapshot.meta["place:location:latitude"]), lng: Number(snapshot.meta["place:location:longitude"]) }
+      : null);
+
+  const listing: ExtractedListing = {
+    site,
+    url: snapshot.canonical && /^https?:/.test(snapshot.canonical) ? snapshot.canonical : snapshot.url,
+    addressText,
+    unitHint: out.unitHint ?? null,
+    advertisedBuildingName,
+    price,
+    priceText,
+    kind,
+    beds,
+    baths,
+    sqft,
+    propertyType: out.propertyType ?? parsePropertyType([snapshot.title, out.factsText ?? "", text.slice(0, 4000)].join(" "), ldTypes),
+    amenities,
+    parking: parking.parking,
+    parkingFee: parking.fee,
+    pets,
+    availability: parseAvailability(text),
+    concessions: parseConcessions(text),
+    managementOrAgent: out.managementOrAgent ?? parseManagement(text),
+    imageUrl: out.imageUrl ?? snapshot.meta["og:image"] ?? (primary ? str(Array.isArray(primary["image"]) ? primary["image"][0] : primary["image"]) : null),
+    geo: geo && Number.isFinite(geo.lat) && Number.isFinite(geo.lng) ? geo : null,
+    fees: parseFees([text, ...(out.amenities ?? [])].join("\n")),
+    strategies: [...new Set(strategies)],
+    missing: [],
+    extractedAt: snapshot.capturedAt,
+  };
+
+  const checks: Array<[string, unknown]> = [
+    ["address", listing.addressText],
+    ["price", listing.price],
+    ["bedrooms", listing.beds],
+    ["bathrooms", listing.baths],
+    ["square footage", listing.sqft],
+    ["parking", listing.parking],
+    ["pet policy", listing.pets.cats ?? listing.pets.dogs],
+    ["availability", listing.availability],
+    ["management or agent", listing.managementOrAgent],
+  ];
+  listing.missing = checks.filter(([, v]) => v === null || v === undefined).map(([k]) => k);
+  return listing;
+}

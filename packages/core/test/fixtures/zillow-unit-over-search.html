@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- SYNTHETIC FIXTURE: fictional unit and data. Reproduces a live Zillow /homedetails/ page opened as a dialog
+     over search results (Dec 2026): offers.itemOffered holds the unit, businessFunction=Sell, and the search
+     results' JSON-LD lists other listings with very different prices. -->
+<html><head>
+<title>1600 S Sample Ave #1308, Chicago, IL 60605 | MLS #00000000 | Zillow</title>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":["RealEstateListing","Product"],"name":"1600 S Sample Ave #1308, Chicago, IL 60605","offers":{"@type":"Offer","businessFunction":"http://purl.org/goodrelations/v1#Sell","price":379900,"priceCurrency":"USD","itemOffered":{"@type":"Apartment","name":"1600 S Sample Ave #1308, Chicago, IL 60605","address":{"@type":"PostalAddress","streetAddress":"1600 S Sample Ave #1308","addressLocality":"Chicago","addressRegion":"IL","postalCode":"60605"},"geo":{"@type":"GeoCoordinates","latitude":41.86,"longitude":-87.6228},"floorSize":{"@type":"QuantitativeValue","value":1200},"numberOfBedrooms":2}}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","item":{"@type":"RealEstateListing","offers":{"@type":"Offer","businessFunction":"http://purl.org/goodrelations/v1#Sell","price":199000}}},{"@type":"ListItem","item":{"@type":"RealEstateListing","offers":{"@type":"Offer","businessFunction":"http://purl.org/goodrelations/v1#Sell","price":12250000}}}]}</script>
+</head><body>
+<div data-testid="search-page-list-container"><span>$1,150/mo</span> 1 bd apartment for rent, 2 W Other Ave, Chicago, IL 60601. Dogs OK. In-unit washer.</div>
+<div role="dialog" aria-modal="true">
+  <div data-testid="content-container">
+    <div data-testid="home-info"><span>$379,900</span> <h1>1600 S Sample Ave #1308, Chicago, IL 60605</h1></div>
+    <div data-testid="desktop-bed-bath-sqft">2 beds 2 baths 1,200 sqft</div>
+    <div data-testid="at-a-glance">Condominium, Single Family Residence · Built in 2006 · $317/sqft · $788/mo HOA</div>
+    <div data-testid="facts-and-features"><ul>
+      <li>Cooling: Central Air</li><li>Laundry: Washer Hookup</li><li>Features: Elevator, Storage</li><li>Parking</li><li>Parking features: Yes, Attached, Garage</li>
+    </ul></div>
+    <div data-testid="attribution-LISTING_AGENT">Jordan Example 312-555-0199,</div>
+    <div data-testid="attribution-BROKER">Sample &amp; Partners Realty,</div>
+  </div>
+</div>
+</body></html>
