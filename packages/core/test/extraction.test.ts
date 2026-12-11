@@ -112,6 +112,133 @@ describe("listing extraction", () => {
     expect(l.beds).toBe(1); // "1-2 beds" -> smallest option
   });
 
+  it("Redfin building page (live structure): uses the JSON-LD block for this page, not nearby listings", () => {
+    const url = "https://www.redfin.com/IL/Chicago/Sample-Lofts/apartment/111111";
+    const l = extractListing(snap("redfin-building-live-structure.html", url));
+    expect(l.addressText).toBe("340 E Sample St, Chicago, IL 60611");
+    expect(l.advertisedBuildingName).toBe("Sample Lofts");
+    expect(l.geo).toEqual({ lat: 41.8897, lng: -87.6188 });
+    expect(l.price).toBe(3229);
+    expect(l.priceText).toBe("$3,229+ /mo");
+    expect(l.kind).toBe("rent");
+    expect(l.beds).toBe(0); // Studio-2 bd
+    expect(l.baths).toBe(1); // 1-2 ba
+    expect(l.sqft).toBe(687);
+    expect(l.pets).toMatchObject({ cats: true, dogs: true });
+    expect(l.fees).toContainEqual({ label: "Pet rent", amount: 25 });
+    expect(l.amenities).toEqual(expect.arrayContaining(["In-unit laundry", "Doorman / front desk", "Fitness center", "Package room / lockers", "Pool"]));
+    expect(l.amenities).not.toContain("Laundry in building"); // from the nearby listing
+    expect(l.parking).toBeNull(); // "garage parking nearby" is in the lifestyle module
+    expect(l.propertyType).not.toBe("condo");
+  });
+
+  it("Redfin unit page (live structure)", () => {
+    const url = "https://www.redfin.com/IL/Chicago/1201-N-Sample-Dr-60610/unit-2412/home/222222";
+    const l = extractListing(snap("redfin-unit-live-structure.html", url));
+    const a = normalizeAddress(l.addressText!, { unitHint: l.unitHint });
+    expect(a.streetLine).toBe("1201 N SAMPLE DR");
+    expect(a.unit).toBe("2412");
+    expect(l.advertisedBuildingName).toBeNull();
+    expect(l.price).toBe(4219);
+    expect(l.kind).toBe("rent");
+    expect(l.beds).toBe(1);
+    expect(l.sqft).toBe(785);
+    expect(l.amenities).toContain("Elevator");
+    expect(l.amenities).not.toContain("Pool");
+    expect(l.geo).toEqual({ lat: 41.9042, lng: -87.6326 });
+  });
+
+  it("Apartments.com property (live structure): keeps a digit-leading name, ignores the site's own address", () => {
+    const url = "https://www.apartments.com/626-on-the-sample-chicago-il/abc1234/";
+    const l = extractListing(snap("apartments-live-structure.html", url));
+    expect(l.advertisedBuildingName).toBe("626 on the Sample");
+    expect(l.addressText).toBe("626 S Sample Ave, Chicago, IL 60605");
+    expect(l.geo).toEqual({ lat: 41.874, lng: -87.6259 });
+    expect(l.price).toBe(1669);
+    expect(l.priceText).toBe("$1,669 - $6,214");
+    expect(l.beds).toBe(0);
+    expect(l.baths).toBe(1);
+    expect(l.sqft).toBe(431);
+    expect(l.concessions).toMatch(/2 MONTHS FREE|two months FREE/i);
+    expect(l.fees).toEqual(expect.arrayContaining([
+      { label: "Application fee", amount: 65 },
+      { label: "Administrative fee", amount: 450 },
+      { label: "Community fee", amount: 50 },
+      { label: "Damage liability waiver", amount: 17 },
+    ]));
+    expect(l.amenities).toEqual(expect.arrayContaining(["Pool", "Fitness center", "Elevator", "Doorman / front desk", "Controlled access", "Package room / lockers"]));
+    expect(l.amenities).not.toContain("In-unit laundry"); // nearby section and FAQ
+    expect(l.amenities).not.toContain("Rooftop deck");
+    expect(l.pets).toMatchObject({ cats: true, dogs: true }); // JSON-LD petsAllowed; "Cats only" is another property
+    expect(l.parkingFee).toBeNull();
+  });
+
+  it("Realtor.com rental community (live structure): name vs address, priceSpecification, key facts", () => {
+    const url = "https://www.realtor.com/rentals/details/3555-S-Sample-Ave_Chicago_IL_60653_M00000-00001";
+    const l = extractListing(snap("realtor-community-live-structure.html", url));
+    expect(l.advertisedBuildingName).toBe("Lake Sample Village");
+    expect(l.addressText).toBe("3555 S Sample Ave, Chicago, IL 60653");
+    expect(l.price).toBe(1100);
+    expect(l.priceText).toBe("$1,100 - $1,693/mo");
+    expect(l.kind).toBe("rent");
+    expect(l.beds).toBe(1);
+    expect(l.baths).toBe(1);
+    expect(l.pets).toMatchObject({ cats: true, dogs: true });
+    expect(l.amenities).toEqual(expect.arrayContaining(["Laundry in building", "Elevator"]));
+    expect(l.amenities).not.toContain("Pool"); // AI question seeds are excluded
+    expect(l.amenities).not.toContain("Doorman / front desk");
+    expect(l.amenities).not.toContain("In-unit laundry");
+    expect(l.concessions).toMatch(/1 month free/);
+    expect(l.geo).toEqual({ lat: 41.82953, lng: -87.60939 });
+    expect(l.managementOrAgent).toBeNull(); // never echo the building's own name as "management"
+  });
+
+  it("Realtor.com rental unit (live structure): address range, bare unit, glued highlights", () => {
+    const url = "https://www.realtor.com/rentals/details/6248-6256-S-Sample-Ave-2400_Chicago_IL_60636_M00000-00002";
+    const l = extractListing(snap("realtor-unit-live-structure.html", url));
+    const a = normalizeAddress(l.addressText!, { unitHint: l.unitHint });
+    expect(a).toMatchObject({ houseNumber: "6248", houseNumberTo: "6256", streetName: "SAMPLE", unit: "2400", zip: "60636" });
+    expect(l.price).toBe(1750);
+    expect(l.beds).toBe(2);
+    expect(l.baths).toBe(1);
+    expect(l.sqft).toBe(797);
+    expect(l.amenities).toEqual(expect.arrayContaining(["Dishwasher", "In-unit laundry"]));
+  });
+
+  it("Realtor.com for-sale (live structure): label-first facts, HOA, agent, no similar-home leakage", () => {
+    const url = "https://www.realtor.com/realestateandhomes-detail/363-E-Sample-Dr-Unit-7601_Chicago_IL_60601_M00000-00003";
+    const l = extractListing(snap("realtor-sale-live-structure.html", url));
+    expect(normalizeAddress(l.addressText!).unit).toBe("7601");
+    expect(l.price).toBe(10995000);
+    expect(l.priceText).toBe("$10,995,000");
+    expect(l.kind).toBe("sale");
+    expect(l.beds).toBe(4);
+    expect(l.baths).toBe(4.5);
+    expect(l.sqft).toBe(5890);
+    expect(l.fees).toContainEqual({ label: "HOA dues", amount: 8876 });
+    expect(l.managementOrAgent).toBe("Jordan Example, SAMPLE REALTY");
+    expect(l.propertyType).toBe("condo"); // JSON-LD says SingleFamilyResidence, but it is a unit with HOA dues
+    expect(l.amenities).not.toContain("Doorman / front desk");
+    expect(l.amenities).not.toContain("Pool");
+  });
+
+  it("Realtor.com URL slugs: shorthand ranges and whole-home listings", () => {
+    const n = (u: string) => {
+      const l = extractListing({ url: u, title: "", canonical: null, jsonLd: [], meta: {}, h1: null, hints: {}, text: "", capturedAt: "2026-12-11T00:00:00Z" });
+      return normalizeAddress(l.addressText!);
+    };
+    expect(n("https://www.realtor.com/rentals/details/3432-40-W-Franklin-Blvd_Chicago_IL_60624_M1-2")).toMatchObject({ houseNumber: "3432", houseNumberTo: "3440", streetSuffix: "BLVD" });
+    expect(n("https://www.realtor.com/rentals/details/4958-S-Kedvale-Ave-Full_Chicago_IL_60632_M1-2")).toMatchObject({ streetLine: "4958 S KEDVALE AVE", unit: null });
+    expect(n("https://www.realtor.com/rentals/details/5671-N-Clark-St-Apt-2R_Chicago_IL_60660_M1-2")).toMatchObject({ streetLine: "5671 N CLARK ST", unit: "2R" });
+  });
+
+  it("parking text is a whole segment, never cut mid-word", async () => {
+    const { parseParking } = await import("../src/extraction/facts");
+    const r = parseParking("NEW SPECIAL ALERT: Sign now & receive up to two months FREE (on select floor plans)| Parking special available | Apply Today");
+    expect(r.parking).toBe("Parking special available");
+    expect(parseParking("Parking\nParking features: Yes, Attached, Garage").parking).toBe("Parking features: Yes, Attached, Garage");
+  });
+
   it("parses bedroom and size ranges from building pages", async () => {
     const { parseBeds, parseSqft } = await import("../src/extraction/facts");
     expect(parseBeds("Apartment building · 1-2 beds")).toBe(1);

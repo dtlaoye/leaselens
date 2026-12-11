@@ -17,10 +17,11 @@ export function parsePrice(text: string): { price: number; text: string; kind: L
     const price = parseMoney(rent[0]);
     if (price && price >= 300 && price <= 50_000) return { price, text: rent[0].replace(/\s+/g, " "), kind: "rent" };
   }
-  const any = /\$\s?[\d,]{3,11}(?:\.\d{2})?/.exec(text);
+  // Keep a range ("$1,669 - $6,214") as the display text; the price is the low end.
+  const any = /\$\s?[\d,]{3,11}(?:\.\d{2})?(?:\s*[-–]\s*\$\s?[\d,]{3,11}(?:\.\d{2})?)?\+?/.exec(text);
   if (any) {
     const price = parseMoney(any[0]);
-    if (price && price >= 300) return { price, text: any[0], kind: price >= 40_000 ? "sale" : "unknown" };
+    if (price && price >= 300) return { price, text: any[0].replace(/\s+/g, " ").trim(), kind: price >= 40_000 ? "sale" : "unknown" };
   }
   return null;
 }
@@ -35,6 +36,8 @@ export function parseBeds(text: string): number | null {
 }
 
 export function parseBaths(text: string): number | null {
+  const range = /(\d+(?:\.\d+)?)\s*(?:[-–]|to)\s*\d+(?:\.\d+)?\s*(?:ba|bas|baths?|bathrooms?)\b/i.exec(text);
+  if (range?.[1]) return Number(range[1]);
   const m = /(\d+(?:\.\d+)?)\s*(?:ba|bas|baths?|bathrooms?)\b/i.exec(text);
   return m?.[1] ? Number(m[1]) : null;
 }
@@ -97,6 +100,15 @@ export function parsePets(text: string): PetPolicy {
   if (/\bdogs?\s*(?:ok|allowed|welcome|friendly)\b|\bdogs?: (?:yes|allowed)/.test(t)) dogs = true;
   if (/\bno cats\b/.test(t)) cats = false;
   if (/\bno dogs\b/.test(t)) dogs = false;
+  // "Pets - Yes" / "Pets: No" (Realtor.com key facts)
+  if (/\bpets\s*[-:]\s*yes\b/.test(t) && cats === null && dogs === null) {
+    cats = true;
+    dogs = true;
+  }
+  if (/\bpets\s*[-:]\s*no\b/.test(t)) {
+    cats = false;
+    dogs = false;
+  }
   if (/\bcats only\b/.test(t)) {
     cats = true;
     dogs = false;
@@ -114,8 +126,13 @@ export function parsePets(text: string): PetPolicy {
 }
 
 export function parseParking(text: string): { parking: string | null; fee: number | null } {
-  // Skip bare headings like "Parking"; take the first line that says something about it.
-  const line = [...text.matchAll(/[^.\n]{0,80}\bparking\b[^.\n]{0,100}/gi)].map((m) => m[0].trim()).find((l) => l.length >= 14) ?? null;
+  // Split into whole sentences/segments (never mid-word), skip bare headings like "Parking", and
+  // prefer a segment that actually describes the parking (garage, spaces, cost, included...).
+  const segments = text
+    .split(/[.\n|•]+/)
+    .map((s) => s.replace(/\s+/g, " ").trim())
+    .filter((s) => /\bparking\b/i.test(s) && s.length >= 14);
+  const line = segments.find((s) => /garage|space|spot|assigned|covered|included|\$|available|lot|permit/i.test(s)) ?? segments[0] ?? null;
   const feeMatch = /parking[^$\n]{0,50}(\$\s?[\d,]{2,5})(?:\s*(?:\/|per)\s*(?:mo|month))?/i.exec(text);
   const fee = feeMatch?.[1] ? parseMoney(feeMatch[1]) : null;
   if (line && /\bno parking\b/i.test(line)) return { parking: "No parking advertised", fee: null };
@@ -133,7 +150,7 @@ export function parseAvailability(text: string): string | null {
 }
 
 const FEE_RE =
-  /\b(application fee|admin(?:istrative)? fee|move[- ]in fee|move[- ]out fee|amenity fee|security deposit|holding deposit|pet (?:rent|fee|deposit)|elevator (?:reservation )?(?:fee|deposit)|hoa (?:fee|dues)|utility fee|trash fee|reservation fee|lease (?:initiation|processing) fee)\b[^$\n]{0,30}(\$\s?[\d,]+(?:\.\d{2})?)?/gi;
+  /\b(application fee|admin(?:istrative)? fee|move[- ]in fee|move[- ]out fee|amenity fee|community fee|damage (?:liability )?waiver|security deposit|holding deposit|pet (?:rent|fee|deposit)|elevator (?:reservation )?(?:fee|deposit)|hoa (?:fee|dues)|utility fee|trash fee|reservation fee|lease (?:initiation|processing) fee)\b[^$\n]{0,30}(\$\s?[\d,]+(?:\.\d{2})?)?/gi;
 
 export function parseFees(text: string): Array<{ label: string; amount: number | null }> {
   const out = new Map<string, number | null>();
@@ -146,6 +163,12 @@ export function parseFees(text: string): Array<{ label: string; amount: number |
   // "$788/mo HOA" (amount before the label, as Zillow shows it)
   const hoa = /(\$\s?[\d,]+)\s*(?:\/\s*mo(?:nth)?|monthly|per month)\s*HOA\b/i.exec(text);
   if (hoa?.[1] && out.get("HOA dues") == null) out.set("HOA dues", parseMoney(hoa[1]));
+  // "HOA $8,876/mo" (label before amount)
+  const hoa2 = /\bHOA\s*(?:fee|dues)?\s*:?\s*(\$\s?[\d,]+)\s*(?:\/\s*mo(?:nth)?|monthly|per month)/i.exec(text);
+  if (hoa2?.[1] && out.get("HOA dues") == null) out.set("HOA dues", parseMoney(hoa2[1]));
+  // "$25/mo Monthly pet rent" (Redfin policies)
+  const petRent = /(\$\s?[\d,]+)\s*\/\s*mo\s+monthly pet rent/i.exec(text);
+  if (petRent?.[1] && out.get("Pet rent") == null) out.set("Pet rent", parseMoney(petRent[1]));
   return [...out.entries()].map(([label, amount]) => ({ label, amount }));
 }
 

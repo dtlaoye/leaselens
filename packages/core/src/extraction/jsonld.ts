@@ -8,6 +8,13 @@ function isObject(v: unknown): v is JsonObject {
 
 /** Parent object of each parsed node, so offers can be tied to the listing they belong to. */
 const PARENTS = new WeakMap<JsonObject, JsonObject>();
+const SKIP_KEYS = new Set(["@context", "publisher", "isPartOf", "author", "provider", "brand", "parentOrganization", "breadcrumb", "mentions", "potentialAction"]);
+
+/** True when `node` is `ancestor` or nested anywhere inside it. */
+export function isWithin(node: JsonObject, ancestor: JsonObject): boolean {
+  for (let x: JsonObject | undefined = node; x; x = PARENTS.get(x)) if (x === ancestor) return true;
+  return false;
+}
 
 /** Parse every JSON-LD block and flatten arrays and @graph into a list of nodes (depth-first, nested included). */
 export function parseJsonLd(blocks: string[]): JsonObject[] {
@@ -22,7 +29,8 @@ export function parseJsonLd(blocks: string[]): JsonObject[] {
     if (parent) PARENTS.set(v, parent);
     out.push(v);
     for (const [k, child] of Object.entries(v)) {
-      if (k === "@context") continue;
+      // Skip context and the site's own metadata (publisher address, brand, breadcrumbs, mentions).
+      if (SKIP_KEYS.has(k)) continue;
       if (isObject(child) || Array.isArray(child)) visit(child, depth + 1, v);
     }
   };
@@ -154,7 +162,9 @@ export function offerRange(nodes: JsonObject[]): { low: number; high: number } |
   const prices: number[] = [];
   for (const n of nodes) {
     if (!isOffer(n)) continue;
-    for (const v of [n["price"], n["lowPrice"], n["highPrice"]]) {
+    // Realtor.com puts rent in offers.priceSpecification (minPrice/maxPrice or price).
+    const spec = isObject(n["priceSpecification"]) ? (n["priceSpecification"] as JsonObject) : {};
+    for (const v of [n["price"], n["lowPrice"], n["highPrice"], spec["price"], spec["minPrice"], spec["maxPrice"]]) {
       const p = num(v);
       if (p !== null && p >= 300) prices.push(p);
     }
